@@ -38,11 +38,11 @@ def _retrieve_and_rerank(vectorstore, query: str):
     return final_docs
 
 
-def conversational_rag(
+def conversational_rag_with_trace(
     user_input: str,
     chat_history: list[BaseMessage],
     vectorstore,
-) -> tuple[str, list[dict]]:
+) -> tuple[str, list[dict], list[str]]:
     if vectorstore is None:
         messages = prompt.invoke(
             {
@@ -52,10 +52,14 @@ def conversational_rag(
             }
         )
         response = get_llm().invoke(messages)
-        return response.content, []
+        return response.content, [],[]
 
     docs_with_scores = _retrieve_and_rerank(vectorstore, user_input)
-
+    retrieval_context = [
+    doc.page_content
+    for doc, score in docs_with_scores
+           ]
+    
     citations = []
     context_blocks = []
     for index, (doc, score) in enumerate(docs_with_scores, start=1):
@@ -100,4 +104,19 @@ def conversational_rag(
     for citation in used:
         citation.pop("score", None)
 
-    return answer, used
+    return answer, used,retrieval_context
+def conversational_rag(
+    user_input: str,
+    chat_history: list[BaseMessage],
+    vectorstore,
+) -> tuple[str, list[dict]]:
+
+    answer, citations, retrieval_context = (
+        conversational_rag_with_trace(
+            user_input,
+            chat_history,
+            vectorstore
+        )
+    )
+
+    return answer, citations
