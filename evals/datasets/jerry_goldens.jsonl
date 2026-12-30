@@ -1,6 +1,0 @@
-
-{"input":"Which program is mentioned in the certificate?","expected_output":"The certificate confirms successful completion of the Ignite India program."}
-{"input":"Who received the certificate?","expected_output":"Marella Vishnu Pavan Kumar, student ID 24BCA7531, from VIT-AP."}
-{"input":"When was the Ignite India program completed?","expected_output":"November 4, 2025."}
-{"input":"How many hours of coursework training were completed?","expected_output":"42 hours."}
-{"input":"Which entrepreneurial skills are mentioned in the certificate?","expected_output":"Ideation, business modeling, and financial planning."}

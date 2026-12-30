@@ -10,3 +10,9 @@ storage/vectorstores/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# RAG Evaluation - ignore generated data
+evals/datasets/
+evals/results/
+
+
