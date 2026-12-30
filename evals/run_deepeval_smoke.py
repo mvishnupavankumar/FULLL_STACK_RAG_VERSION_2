@@ -27,10 +27,10 @@ from rag.vectorstore import load_vectorstore
 # Load API keys from the project's .env file
 load_dotenv()
 
-groq_api_key = os.getenv("GROQ_API_KEY")
+groq_api_key = os.getenv("GROQ_API_KEY_2")
 
 if not groq_api_key:
-    raise ValueError("GROQ_API_KEY not found in .env")
+    raise ValueError("GROQ_API_KEY_2 not found in .env")
 
 judge_model = OpenAIModel(
     model="openai/gpt-oss-20b",
