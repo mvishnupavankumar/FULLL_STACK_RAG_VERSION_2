@@ -11,8 +11,11 @@ storage/vectorstores/*
 .DS_Store
 Thumbs.db
 
-# RAG Evaluation - ignore generated data
-evals/datasets/
-evals/results/
 
 
+
+Evalutions/Ragass/reports/ragas_results.json
+Evalutions/deep_evals/results/jerry_eval_notebook3_20261227_104409.json
+Evalutions/Ragass/reports/ragas_results.csv
+Evalutions/deep_evals/results/jerry_eval_notebook3_20261227_104409.csv
+Evalutions/datasets/jerry_goldens.jsonl
