@@ -24,12 +24,10 @@ from ragas.metrics.collections import (
 # PATHS
 # --------------------------------------------------
 
-
-
-load_dotenv()
-from pathlib import Path
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+load_dotenv(PROJECT_ROOT / ".env")
+
 sys.path.insert(0, str(PROJECT_ROOT))
 
 GOLDEN_FILE = (
@@ -44,8 +42,6 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 # --------------------------------------------------
 # IMPORT JERRY.AI
 # --------------------------------------------------
-
-
 
 from rag.pipeline import conversational_rag_with_trace
 from rag.vectorstore import load_vectorstore
@@ -118,6 +114,13 @@ context_precision = ContextPrecision(
 context_recall = ContextRecall(
     llm=evaluator_llm
 )
+
+
+# --------------------------------------------------
+# RATE LIMIT STATUS
+# --------------------------------------------------
+
+rate_limit_hit = False
 
 
 # --------------------------------------------------
@@ -204,6 +207,17 @@ def save_reports(results):
 
 def run_metric(metric, **kwargs):
 
+    global rate_limit_hit
+
+    # Do not send more requests after a 429 error.
+
+    if rate_limit_hit:
+
+        return {
+            "score": None,
+            "reason": "Skipped because Groq rate limit was reached."
+        }
+
     try:
 
         result = metric.score(**kwargs)
@@ -215,11 +229,25 @@ def run_metric(metric, **kwargs):
 
     except Exception as e:
 
-        print("Metric failed:", str(e))
+        error_message = str(e)
+
+        print("\nMetric failed:", error_message)
+
+        # Detect Groq rate-limit errors.
+
+        if (
+            "429" in error_message
+            or "rate_limit_exceeded" in error_message
+        ):
+
+            rate_limit_hit = True
+
+            print("\nGroq rate limit reached.")
+            print("Remaining metrics will be skipped.")
 
         return {
             "score": None,
-            "reason": str(e)
+            "reason": error_message
         }
 
 
@@ -229,14 +257,14 @@ def run_metric(metric, **kwargs):
 
 def main():
 
+    global rate_limit_hit
+
     notebook_id = input("Enter Notebook ID: ").strip()
 
     vectorstore = load_vectorstore(notebook_id)
 
     goldens = load_goldens()
 
-    # Start with one question.
-    # Change to None after successful testing.
     MAX_CASES = None
 
     if MAX_CASES is not None:
@@ -253,8 +281,6 @@ def main():
         print("\n" + "=" * 60)
         print(f"RAGAS EVALUATION: {i}/{len(goldens)}")
         print("=" * 60)
-
-        # Run actual JERRY.AI pipeline
 
         answer, citations, retrieval_context = (
             conversational_rag_with_trace(
@@ -299,23 +325,25 @@ def main():
                 retrieved_contexts=retrieval_context
             )
 
-            time.sleep(3)
+            time.sleep(2)
 
         # 2. Answer Relevancy
 
-        print("\nEvaluating Answer Relevancy...")
+        if not rate_limit_hit:
 
-        case_result["answer_relevancy"] = run_metric(
-            answer_relevancy,
-            user_input=question,
-            response=answer
-        )
+            print("\nEvaluating Answer Relevancy...")
 
-        time.sleep(3)
+            case_result["answer_relevancy"] = run_metric(
+                answer_relevancy,
+                user_input=question,
+                response=answer
+            )
+
+            time.sleep(2)
 
         # 3. Context Precision
 
-        if retrieval_context:
+        if retrieval_context and not rate_limit_hit:
 
             print("\nEvaluating Context Precision...")
 
@@ -326,9 +354,11 @@ def main():
                 retrieved_contexts=retrieval_context
             )
 
-            time.sleep(3)
+            time.sleep(2)
 
-            # 4. Context Recall
+        # 4. Context Recall
+
+        if retrieval_context and not rate_limit_hit:
 
             print("\nEvaluating Context Recall...")
 
@@ -339,9 +369,11 @@ def main():
                 retrieved_contexts=retrieval_context
             )
 
+        # Store current case, including any failed metrics.
+
         results.append(case_result)
 
-        # Save after every question
+        # Save after every question.
 
         save_reports(results)
 
@@ -362,8 +394,17 @@ def main():
 
         print("\nReports saved successfully.")
 
+        # Stop the batch if Groq's limit was reached.
+
+        if rate_limit_hit:
+
+            print("\nEvaluation stopped because of Groq rate limit.")
+            print("Successful results have been saved.")
+
+            break
+
     print("\n" + "=" * 60)
-    print("RAGAS EVALUATION COMPLETED")
+    print("RAGAS EVALUATION FINISHED")
     print("=" * 60)
 
     print("JSON:", OUTPUT_DIR / "ragas_results.json")
